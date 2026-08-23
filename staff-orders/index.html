@@ -200,11 +200,26 @@
 
 <div class="lookup">
   <input type="text" id="lookupInput" placeholder="Scan or type order code (BKY000001)">
+  <button id="scanBtn" onclick="openScanner()">📷</button>
   <button onclick="lookupByCode()">Find</button>
 </div>
 
 <div class="list" id="list"></div>
 <div class="empty-msg" id="emptyMsg" style="display:none"></div>
+
+<!-- Scanner overlay -->
+<div class="overlay" id="scanOverlay">
+  <div class="sheet" style="padding:0;border-radius:16px;overflow:hidden">
+    <div style="position:relative;background:#000">
+      <video id="scanVideo" style="width:100%;display:block;max-height:70vh" playsinline></video>
+      <div style="position:absolute;top:0;left:0;right:0;bottom:0;border:3px solid rgba(255,77,109,.6);pointer-events:none;margin:15%"></div>
+    </div>
+    <div style="padding:16px">
+      <div id="scanStatus" style="text-align:center;font-size:13px;opacity:.7;margin-bottom:10px">Point the camera at the order's barcode</div>
+      <button class="sheet-cancel" style="width:100%;padding:12px;border-radius:10px;border:none;font-weight:800" onclick="closeScanner()">Cancel</button>
+    </div>
+  </div>
+</div>
 
 <!-- Settings sheet -->
 <div class="overlay" id="settingsOverlay">
@@ -222,6 +237,7 @@
 </div>
 
 <script src="../items.js"></script>
+<script src="../vendor/zxing.min.js"></script>
 <script>
   let currentTab = "received";
   let PRICES = {};
@@ -309,6 +325,57 @@
   document.getElementById("lookupInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") lookupByCode();
   });
+
+  // ---- barcode scanner ----
+  // Camera access needs a secure context (https, or http://localhost) --
+  // plain http://<lan-ip> is blocked by the browser, so the scan button is
+  // disabled with an explanation instead of failing silently mid-scan.
+
+  let zxingReader = null;
+  let scannerStream = null;
+
+  const cameraAvailable = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  if (!cameraAvailable) {
+    const btn = document.getElementById("scanBtn");
+    btn.style.opacity = ".4";
+    btn.onclick = () => alert(
+      "Camera scanning needs a secure connection (https, or http://localhost).\n\n" +
+      "This page is loaded over a plain local-network address, so the browser blocks camera access here. " +
+      "Typing/pasting the code still works fine."
+    );
+  }
+
+  async function openScanner() {
+    if (!cameraAvailable) return;
+    document.getElementById("scanOverlay").classList.add("show");
+    document.getElementById("scanStatus").textContent = "Point the camera at the order's barcode";
+
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
+    zxingReader = new ZXing.BrowserMultiFormatReader(hints);
+
+    try {
+      const devices = await ZXing.BrowserMultiFormatReader.listVideoInputDevices();
+      const backCam = devices.find((d) => /back|rear|environment/i.test(d.label)) || devices[devices.length - 1];
+      await zxingReader.decodeFromVideoDevice(backCam ? backCam.deviceId : undefined, "scanVideo", (result, err) => {
+        if (result) {
+          closeScanner();
+          document.getElementById("lookupInput").value = result.getText();
+          lookupByCode();
+        }
+      });
+    } catch (e) {
+      document.getElementById("scanStatus").textContent = "Couldn't access the camera: " + e.message;
+    }
+  }
+
+  function closeScanner() {
+    document.getElementById("scanOverlay").classList.remove("show");
+    if (zxingReader) {
+      zxingReader.reset();
+      zxingReader = null;
+    }
+  }
 
   // ---- settings ----
 

@@ -1,4 +1,6 @@
+const fs = require("fs");
 const path = require("path");
+const https = require("https");
 const express = require("express");
 const low = require("lowdb");
 const FileSync = require("lowdb/adapters/FileSync");
@@ -201,3 +203,17 @@ const HOST = process.env.HOST || "0.0.0.0";
 app.listen(PORT, HOST, () => {
   console.log(`Bakery orders server on http://${HOST}:${PORT}`);
 });
+
+// HTTPS listener too -- camera-based barcode scanning needs a secure
+// context, which plain http://<lan-ip> doesn't qualify as. Self-signed, so
+// each device shows a one-time "not private" warning to accept.
+const certPath = path.join(__dirname, "certs", "cert.pem");
+const keyPath = path.join(__dirname, "certs", "key.pem");
+if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
+  const HTTPS_PORT = process.env.HTTPS_PORT || 3443;
+  https
+    .createServer({ cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) }, app)
+    .listen(HTTPS_PORT, HOST, () => {
+      console.log(`Bakery orders server (HTTPS) on https://${HOST}:${HTTPS_PORT}`);
+    });
+}
