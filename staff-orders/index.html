@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Staff — Orders</title>
+<meta name="theme-color" content="#1a1a1a">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --ink: #1a1a1a;
+    --paper: #f4f5f7;
+    --card: #ffffff;
+    --accent: #FF4D6D;
+    --good: #2e7d32;
+    --warn: #e65100;
+  }
+  body {
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100dvh;
+  }
+  header {
+    background: var(--ink);
+    color: #fff;
+    padding: 14px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { font-size: 19px; font-weight: 900; }
+  .refresh-note { font-size: 11px; opacity: .6; }
+
+  .tabs {
+    display: flex;
+    background: var(--card);
+    border-bottom: 1px solid #e5e5e5;
+    position: sticky;
+    top: 54px;
+    z-index: 4;
+  }
+  .tab {
+    flex: 1;
+    padding: 12px;
+    text-align: center;
+    font-weight: 800;
+    font-size: 14px;
+    border-bottom: 3px solid transparent;
+    opacity: .5;
+  }
+  .tab.active { opacity: 1; border-bottom-color: var(--accent); color: var(--accent); }
+
+  .lookup {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    background: var(--card);
+    border-bottom: 1px solid #e5e5e5;
+  }
+  .lookup input {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+    font-size: 15px;
+    text-transform: uppercase;
+  }
+  .lookup button {
+    background: var(--ink);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 0 16px;
+    font-weight: 800;
+    font-size: 13px;
+  }
+
+  .list { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+  .order-card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .order-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+  .order-code { font-size: 17px; font-weight: 900; letter-spacing: .5px; }
+  .order-time { font-size: 11px; opacity: .6; margin-top: 2px; }
+  .pay-badge {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .pay-badge.paid { background: #e8f5e9; color: var(--good); }
+  .pay-badge.unpaid { background: #fff3e0; color: var(--warn); }
+
+  .order-customer { font-size: 13px; opacity: .75; margin-bottom: 8px; }
+  .order-items { font-size: 13px; margin-bottom: 10px; }
+  .order-items div { padding: 2px 0; }
+  .order-total { font-weight: 900; font-size: 15px; margin-bottom: 10px; }
+
+  .fulfill-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-weight: 900;
+    font-size: 14px;
+  }
+  .fulfilled-tag {
+    display: inline-block;
+    background: #e8f5e9;
+    color: var(--good);
+    font-weight: 800;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+  }
+
+  .empty-msg { text-align: center; padding: 60px 20px; opacity: .5; font-size: 14px; }
+
+  .settings-btn {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 18px;
+  }
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.5);
+    display: none;
+    align-items: flex-end;
+    z-index: 20;
+  }
+  .overlay.show { display: flex; }
+  .sheet {
+    background: var(--card);
+    width: 100%;
+    border-radius: 16px 16px 0 0;
+    padding: 20px;
+  }
+  .sheet h3 { margin-bottom: 14px; }
+  .sheet input {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  .sheet-actions { display: flex; gap: 10px; margin-top: 8px; }
+  .sheet-actions button {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    font-weight: 800;
+  }
+  .sheet-save { background: var(--accent); color: #fff; }
+  .sheet-cancel { background: var(--paper); color: var(--ink); }
+
+  .price-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+  }
+  .price-row input {
+    width: 90px;
+    padding: 6px 8px;
+    margin: 0;
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📋 Staff Orders</h1>
+  <button class="settings-btn" onclick="openSettings()">⚙️</button>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="received" onclick="switchTab('received')">Received</div>
+  <div class="tab" data-tab="fulfilled" onclick="switchTab('fulfilled')">Fulfilled</div>
+</div>
+
+<div class="lookup">
+  <input type="text" id="lookupInput" placeholder="Scan or type order code (BKY000001)">
+  <button onclick="lookupByCode()">Find</button>
+</div>
+
+<div class="list" id="list"></div>
+<div class="empty-msg" id="emptyMsg" style="display:none"></div>
+
+<!-- Settings sheet -->
+<div class="overlay" id="settingsOverlay">
+  <div class="sheet">
+    <h3>UPI payment settings</h3>
+    <input type="text" id="upiVpaInput" placeholder="UPI ID e.g. bakery@upi">
+    <input type="text" id="upiNameInput" placeholder="Display name e.g. My Bakery">
+    <div class="sheet-actions">
+      <button class="sheet-cancel" onclick="closeSettings()">Cancel</button>
+      <button class="sheet-save" onclick="saveSettings()">Save</button>
+    </div>
+    <h3 style="margin-top:20px">Item prices</h3>
+    <div id="priceList" style="max-height:35vh;overflow-y:auto"></div>
+  </div>
+</div>
+
+<script src="../items.js"></script>
+<script>
+  let currentTab = "received";
+  let PRICES = {};
+
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " · " + d.toLocaleDateString([], { day: "2-digit", month: "short" });
+  }
+
+  function fmt(n) { return "₹" + n.toLocaleString("en-IN"); }
+
+  function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+    loadOrders();
+  }
+
+  function renderOrderCard(order) {
+    const div = document.createElement("div");
+    div.className = "order-card";
+    const itemsHtml = order.items.map((it) => `<div>${it.qty} × ${it.item_name}</div>`).join("");
+    div.innerHTML = `
+      <div class="order-top">
+        <div>
+          <div class="order-code">${order.barcode}</div>
+          <div class="order-time">${fmtTime(order.createdAt)}</div>
+        </div>
+        <div class="pay-badge ${order.paymentStatus}">${order.paymentStatus === "paid" ? "PAID" : "UNPAID"}</div>
+      </div>
+      ${order.customerName || order.customerPhone ? `<div class="order-customer">${order.customerName || ""} ${order.customerPhone ? "· " + order.customerPhone : ""}</div>` : ""}
+      <div class="order-items">${itemsHtml}</div>
+      <div class="order-total">${fmt(order.total)}</div>
+      ${
+        order.orderStatus === "received"
+          ? `<button class="fulfill-btn" onclick="fulfillOrder(${order.id})">Mark Fulfilled</button>`
+          : `<span class="fulfilled-tag">✓ Fulfilled ${fmtTime(order.fulfilledAt)}</span>`
+      }
+    `;
+    return div;
+  }
+
+  async function loadOrders() {
+    const res = await fetch(`/api/orders?status=${currentTab}`);
+    const orders = await res.json();
+    const list = document.getElementById("list");
+    const emptyMsg = document.getElementById("emptyMsg");
+    list.innerHTML = "";
+    if (orders.length === 0) {
+      emptyMsg.style.display = "block";
+      emptyMsg.textContent = currentTab === "received" ? "No orders waiting right now." : "No fulfilled orders yet.";
+      return;
+    }
+    emptyMsg.style.display = "none";
+    orders.forEach((o) => list.appendChild(renderOrderCard(o)));
+  }
+
+  async function fulfillOrder(id) {
+    await fetch(`/api/orders/${id}/fulfill`, { method: "POST" });
+    loadOrders();
+  }
+
+  async function lookupByCode() {
+    const code = document.getElementById("lookupInput").value.trim().toUpperCase();
+    if (!code) return;
+    const res = await fetch(`/api/orders/barcode/${code}`);
+    if (!res.ok) {
+      alert("No order found for " + code);
+      return;
+    }
+    const order = await res.json();
+    document.getElementById("lookupInput").value = "";
+    switchTab(order.orderStatus === "fulfilled" ? "fulfilled" : "received");
+    // scroll the matching card into view after render
+    setTimeout(() => {
+      const list = document.getElementById("list");
+      [...list.children].forEach((card) => {
+        if (card.querySelector(".order-code").textContent === order.barcode) {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          card.style.outline = "3px solid var(--accent)";
+        }
+      });
+    }, 100);
+  }
+
+  document.getElementById("lookupInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") lookupByCode();
+  });
+
+  // ---- settings ----
+
+  async function openSettings() {
+    const [settingsRes, pricesRes] = await Promise.all([fetch("/api/settings"), fetch("/api/prices")]);
+    const settings = await settingsRes.json();
+    PRICES = await pricesRes.json();
+    document.getElementById("upiVpaInput").value = settings.upiVpa || "";
+    document.getElementById("upiNameInput").value = settings.upiName || "";
+    renderPriceList();
+    document.getElementById("settingsOverlay").classList.add("show");
+  }
+
+  function closeSettings() {
+    document.getElementById("settingsOverlay").classList.remove("show");
+  }
+
+  function renderPriceList() {
+    const wrap = document.getElementById("priceList");
+    wrap.innerHTML = "";
+    for (const item of RAW_ITEMS) {
+      const row = document.createElement("div");
+      row.className = "price-row";
+      row.innerHTML = `
+        <div>${item.emoji} ${item.item_name}</div>
+        <input type="number" min="0" data-id="${item.id}" value="${PRICES[item.id] || ""}" placeholder="—">
+      `;
+      wrap.appendChild(row);
+    }
+  }
+
+  async function saveSettings() {
+    const upiVpa = document.getElementById("upiVpaInput").value.trim();
+    const upiName = document.getElementById("upiNameInput").value.trim();
+    if (upiVpa) {
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ upiVpa, upiName }),
+      });
+    }
+    const inputs = document.querySelectorAll("#priceList input");
+    for (const input of inputs) {
+      const price = Number(input.value);
+      if (input.value !== "" && price >= 0) {
+        await fetch("/api/prices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: Number(input.dataset.id), price }),
+        });
+      }
+    }
+    closeSettings();
+    alert("Settings saved.");
+  }
+
+  loadOrders();
+  setInterval(loadOrders, 5000); // simple polling for new orders
+</script>
+</body>
+</html>

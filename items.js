@@ -96,3 +96,7 @@ const RAW_ITEMS = [
   { id: 84, item_name: "Eggless", emoji: "🍰", category: "cake" },
   { id: 85, item_name: "Gold soda", emoji: "🥤", category: "drinks" },
 ];
+
+// Also usable from Node (server.js prices lookup) without affecting the
+// browser, where `module` is undefined.
+if (typeof module !== "undefined") module.exports = RAW_ITEMS;
